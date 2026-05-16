@@ -1,10 +1,9 @@
 from datetime import datetime
 from typing import List, Dict
 from sources.newspapers.base import Article
-from entity_extractor import extract_all_entities, format_entities_markdown
-from topic_classifier import classify_article, format_topics_markdown
-from .ai_insights import format_insights_markdown
-
+from .entity_extractor import extract_all_entities, format_entities_markdown
+from .topic_classifier import classify_article, format_topics_markdown
+from .ai_insights import is_valuable_article, analyze_arbitrage_perspective, format_insights_markdown
 
 def generate_source_report(source_name: str, articles: List[Article]) -> str:
     """生成单个来源的Markdown报告"""
