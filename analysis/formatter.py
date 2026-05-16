@@ -4,6 +4,7 @@ from sources.newspapers.base import Article
 from .entity_extractor import extract_all_entities, format_entities_markdown
 from .topic_classifier import classify_article, format_topics_markdown
 from .ai_insights import is_valuable_article, analyze_arbitrage_perspective, format_insights_markdown
+from .signal_analyzer import analyze_signals, format_signals_markdown, format_reverse_questions_markdown
 
 def generate_source_report(source_name: str, articles: List[Article]) -> str:
     """生成单个来源的Markdown报告"""
@@ -65,6 +66,22 @@ def generate_source_report(source_name: str, articles: List[Article]) -> str:
                 lines.append(f"> {topic_markdown}")
                 lines.append("")
             
+            # 添加信号指纹（逆向分析）
+            signal_result = analyze_signals(
+                article.title,
+                article.content or article.summary or ""
+            )
+            if signal_result["signal_count"] > 0:
+                lines.append("")
+                lines.append('> [!warning]- 🧩 逆向信号 #信号分析')
+                signal_md = format_signals_markdown(signal_result["signals"])
+                lines.append('> ' + signal_md)
+                lines.append('> ')
+                if signal_result["questions"]:
+                    for q in signal_result["questions"]:
+                        lines.append('> - ' + q)
+                lines.append("")
+
             # 添加套利视角字段（AI生成或留空）
             lines.append("")
             lines.append("> [!tip]- 🔍 套利视角 #套利视角")

@@ -60,8 +60,15 @@ def main():
         
         try:
             articles = scraper.scrape()
-            all_articles[scraper.name] = articles
-            print(f"✓ {scraper.name}: 共获取 {len(articles)} 篇文章")
+            # 按标题去重
+            seen_titles = set()
+            unique_articles = []
+            for article in articles:
+                if article.title not in seen_titles:
+                    seen_titles.add(article.title)
+                    unique_articles.append(article)
+            all_articles[scraper.name] = unique_articles
+            print(f"✓ {scraper.name}: 共获取 {len(unique_articles)} 篇文章 (去重前 {len(articles)})")
         except Exception as e:
             print(f"✗ {scraper.name} 抓取失败: {e}")
             all_articles[scraper.name] = []
@@ -138,7 +145,7 @@ def main():
     for source_name, articles in all_articles.items():
         for article in articles:
             # 提取主题
-            from topic_classifier import classify_article
+            from analysis.topic_classifier import classify_article
             topics = classify_article(article.title, article.content or article.summary or "")
             
             if topics:
