@@ -1,0 +1,1 @@
+cd d DRSSHub && set PORT=1200 && node distindex.mjs
