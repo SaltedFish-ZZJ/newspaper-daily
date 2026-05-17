@@ -46,7 +46,7 @@ def main():
             continue
 
         report = generate_signal_report(source_name, signals)
-        filepath = save_signal_report(source_name, report, config.OPPORTUNITIES_OUTPUT_DIR)
+        filepath = save_signal_report(source_name, report, os.path.join(config.OPPORTUNITIES_OUTPUT_DIR, "opportunities_news"))
         saved_files.append((source_name, filepath))
         print(f"✓ {source_name}: {filepath}")
 
@@ -79,7 +79,7 @@ def main():
     if opportunities:
         opp_report = generate_opportunity_report(opportunities)
         today = datetime.now().strftime("%Y-%m-%d")
-        opp_file = os.path.join(config.OPPORTUNITIES_OUTPUT_DIR, f"opportunities_{today}.md")
+        opp_file = os.path.join(config.OPPORTUNITIES_OUTPUT_DIR, "opportunities_news", f"{today}.md")
         os.makedirs(os.path.dirname(opp_file), exist_ok=True)
         with open(opp_file, "w", encoding="utf-8") as f:
             f.write(opp_report)
@@ -89,7 +89,7 @@ def main():
     print("\n" + "=" * 50)
     total = sum(len(signals) for signals in all_signals.values())
     print(f"📊 统计: 共抓取 {total} 个信号, {len(opportunities)} 个机会")
-    print(f"✅ 所有文件已保存到: {config.OPPORTUNITIES_OUTPUT_DIR}")
+    print(f"✅ 所有文件已保存到: {os.path.join(config.OPPORTUNITIES_OUTPUT_DIR, 'opportunities_news')}")
 
 
 def generate_opportunity_report(opportunities: list) -> str:
