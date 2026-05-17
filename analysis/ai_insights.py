@@ -107,6 +107,9 @@ def analyze_arbitrage_perspective(title: str, content: str = "", source: str = "
         + "5-7分：有机会，但需要一定资源/人脉/时间积累。\n"
         + "2-4分：趋势性信号，距离个人变现较远。\n"
         + "1分：纯政治新闻/社会新闻，没有可操作的商业机会。\n\n"
+        + "【逆向信号分析 — 识别文章的修辞指纹和隐藏意图】\n"
+        + "请分析这篇文章使用了哪些修辞手法来引导读者，以及背后隐藏的真实意图。\n"
+        + "重点关注：情绪操纵词、逻辑漏洞、时间压力、命令/建议语气、模糊表述等。\n\n"
         + "请用JSON格式回答：\n"
         + "{\n"
         + '    "score_a": 商业机会可见度得分(0-3),\n'
@@ -119,9 +122,12 @@ def analyze_arbitrage_perspective(title: str, content: str = "", source: str = "
         + '    "who_complains": "谁在抱怨？哪些群体有未被满足的需求？",\n'
         + '    "hidden_cost": "真实成本被隐藏了什么？",\n'
         + '    "what_can_small_player_do": "小玩家能做什么？",\n'
-        + '    "reverse_reading": "反面解读：主流观点忽略了什么？"\n'
+        + '    "reverse_reading": "反面解读：主流观点忽略了什么？",\n'
+        + '    "signal_fingerprint": "文章的修辞指纹标签，用逗号分隔，如：情绪/夸大宣传,逻辑/强行因果,时间/短期压力",\n'
+        + '    "hidden_intent": "文章试图引导读者相信什么？谁是这个叙事的受益者？",\n'
+        + '    "missing_voice": "谁的声音没有被听到？哪些角度被刻意忽略？"\n'
         + "}\n\n"
-        + "只返回JSON，不要其他解释。如果完全没有商业机会，全部维度给0。"
+        + "只返回JSON，不要其他解释。如果完全没有商业机会，评分全部维度给0，但逆向分析仍需完成。"
     )
 
     try:
@@ -170,24 +176,24 @@ def format_insights_markdown(insights: Dict[str, Any]) -> str:
 
     lines = [
         level_emoji + " **机会评分: " + str(score) + "/10** [" + level + "]",
-        "",
+
         "**维度评分:** 商业可见度(A) " + str(sa) + "/3 | 个人可执行性(B) " + str(sb) + "/3 | 变现距离(C) " + str(sc) + "/3",
-        "",
+
         "**行动建议:** " + insights.get("action_suggestion", "未分析"),
-        "",
+
         "**谁在抱怨？**",
         insights.get("who_complains", "未分析"),
-        "",
+
         "**真实成本被隐藏了什么？**",
         insights.get("hidden_cost", "未分析"),
-        "",
+
         "**小玩家能做什么？**",
         insights.get("what_can_small_player_do", "未分析"),
-        "",
+
         "**反面解读：**",
         insights.get("reverse_reading", "未分析"),
-        "",
-        "**评分理由:** " + insights.get("scoring_reason", "未分析")
+
+        "**评分理由:** " + insights.get("scoring_reason", "未分析"),
     ]
 
     return "\n".join(lines)

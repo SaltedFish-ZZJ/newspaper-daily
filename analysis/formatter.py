@@ -4,7 +4,6 @@ from sources.newspapers.base import Article
 from .entity_extractor import extract_all_entities, format_entities_markdown
 from .topic_classifier import classify_article, format_topics_markdown
 from .ai_insights import is_valuable_article, analyze_arbitrage_perspective, format_insights_markdown
-from .signal_analyzer import analyze_signals, format_signals_markdown, format_reverse_questions_markdown
 
 def generate_source_report(source_name: str, articles: List[Article]) -> str:
     """生成单个来源的Markdown报告"""
@@ -65,47 +64,37 @@ def generate_source_report(source_name: str, articles: List[Article]) -> str:
             if topic_markdown:
                 lines.append(f"> {topic_markdown}")
                 lines.append("")
-            
-            # 添加信号指纹（逆向分析）
-            signal_result = analyze_signals(
-                article.title,
-                article.content or article.summary or ""
-            )
-            if signal_result["signal_count"] > 0:
-                lines.append("")
-                lines.append('> [!warning]- 🧩 逆向信号 #信号分析')
-                signal_md = format_signals_markdown(signal_result["signals"])
-                lines.append('> ' + signal_md)
-                lines.append('> ')
-                if signal_result["questions"]:
-                    for q in signal_result["questions"]:
-                        lines.append('> - ' + q)
-                lines.append("")
 
-            # 添加套利视角字段（AI生成或留空）
-            lines.append("")
-            lines.append("> [!tip]- 🔍 套利视角 #套利视角")
-            
+            # 高价值文章：AI逆向信号分析 + 套利视角
             if article.ai_insights and "error" not in article.ai_insights:
-                # 使用AI生成的内容
-                insights_text = format_insights_markdown(article.ai_insights)
+                insights = article.ai_insights
+
+                # AI逆向信号分析
+                signal_fp = insights.get("signal_fingerprint", "")
+                hidden_intent = insights.get("hidden_intent", "")
+                missing_voice = insights.get("missing_voice", "")
+
+                if signal_fp or hidden_intent or missing_voice:
+                    lines.append("")
+                    lines.append("> [!warning]- 🧩 AI逆向信号分析 #信号分析")
+                    if signal_fp:
+                        # 转换为标签格式
+                        tags = " ".join("`#" + s.strip() + "`" for s in signal_fp.split(",") if s.strip())
+                        lines.append("> **修辞指纹：** " + tags)
+                    if hidden_intent:
+                        lines.append("> **隐藏意图：** " + hidden_intent)
+                    if missing_voice:
+                        lines.append("> **缺失声音：** " + missing_voice)
+                    lines.append("")
+
+                # 套利视角
+                lines.append("")
+                lines.append("> [!tip]- 🔍 套利视角 #套利视角")
+                insights_text = format_insights_markdown(insights)
                 for line in insights_text.split("\n"):
                     if line.strip():
-                        lines.append(f"> {line}")
-            else:
-                # 显示默认模板
-                lines.append("> **谁在抱怨？**")
-                lines.append("> （填写）")
-                lines.append("> ")
-                lines.append("> **真实成本被隐藏了什么？**")
-                lines.append("> （填写）")
-                lines.append("> ")
-                lines.append("> **小玩家能做什么？**")
-                lines.append("> （填写）")
-                lines.append("> ")
-                lines.append("> **反面解读：**")
-                lines.append("> （填写相反观点）")
-            lines.append("")
+                        lines.append("> " + line)
+                lines.append("")
             
             lines.append("")
     
