@@ -34,7 +34,8 @@ def generate_signal_report(source_name: str, signals: List[Signal]) -> str:
         if signal.source == "github":
             total = signal.extra.get("total_stars", 0)
             today_s = signal.extra.get("today_stars", 0)
-            lines.append(f"> ⭐ {total} (今日 +{today_s})")
+            rate = signal.extra.get("growth_rate", 0)
+            lines.append(f"> ⭐ {total} (今日 +{today_s}) | 增速 {rate}%")
 
         lines.append("")
 

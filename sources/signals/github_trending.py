@@ -78,6 +78,20 @@ class GithubTrendingScraper(BaseSignalScraper):
         if language:
             tags.append(language)
 
+        # 增长速度 = 今日stars / 总stars（值越高说明越火）
+        if total_stars > 0:
+            growth_rate = round(today_stars / total_stars * 100, 2)
+        else:
+            growth_rate = 100.0  # 新项目默认100%
+
+        # 热度标签
+        if growth_rate >= 20:
+            tags.append("🔥爆火")
+        elif growth_rate >= 5:
+            tags.append("📈热涨")
+        elif total_stars > 10000:
+            tags.append("⭐老牌")
+
         return Signal(
             title=repo_name,
             url=repo_url,
@@ -88,6 +102,7 @@ class GithubTrendingScraper(BaseSignalScraper):
             extra={
                 "total_stars": total_stars,
                 "today_stars": today_stars,
+                "growth_rate": growth_rate,
                 "language": language,
             }
         )
