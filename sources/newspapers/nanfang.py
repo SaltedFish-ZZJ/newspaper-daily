@@ -7,7 +7,8 @@ import html
 import re
 import time
 from typing import List
-from .base import BaseScraper, Article
+from .base import BaseScraper, Article, is_article_fresh
+import config
 
 
 class NanfangScraper(BaseScraper):
@@ -33,8 +34,10 @@ class NanfangScraper(BaseScraper):
         return text.strip()
 
     def parse_rss(self, xml_text: str, channel_name: str) -> List[Article]:
-        """解析RSS XML"""
+        """解析RSS XML，过滤超过指定天数的旧文章"""
         articles = []
+        dropped = 0
+
         try:
             root = ET.fromstring(xml_text)
             for item in root.iter("item"):
@@ -45,6 +48,11 @@ class NanfangScraper(BaseScraper):
                 author = item.findtext("author", "").strip()
 
                 if title and link:
+                    # 日期过滤
+                    if not is_article_fresh(pub_date):
+                        dropped += 1
+                        continue
+
                     summary = self.clean_html(description)[:300]
 
                     articles.append(Article(
@@ -58,6 +66,9 @@ class NanfangScraper(BaseScraper):
                     ))
         except ET.ParseError as e:
             print(f"[{self.name}] RSS解析错误: {e}")
+
+        if dropped > 0:
+            print(f"  -> 过滤掉 {dropped} 篇超过{config.RSS_MAX_AGE_DAYS}天的旧文章")
         return articles
 
     def scrape(self) -> List[Article]:

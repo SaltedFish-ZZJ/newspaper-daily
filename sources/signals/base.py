@@ -63,6 +63,20 @@ class BaseSignalScraper:
             print(f"[{self.name}] API请求失败 {url}: {e}")
         return None
 
+    def fetch_text(self, url: str) -> Optional[str]:
+        """获取原始文本（用于RSS等）"""
+        try:
+            resp = requests.get(
+                url,
+                headers=self.headers,
+                timeout=config.REQUEST_TIMEOUT
+            )
+            if resp.status_code == 200:
+                return resp.text
+        except Exception as e:
+            print(f"[{self.name}] 获取失败 {url}: {e}")
+        return None
+
     def scrape(self) -> List[Signal]:
         """子类实现此方法"""
         raise NotImplementedError

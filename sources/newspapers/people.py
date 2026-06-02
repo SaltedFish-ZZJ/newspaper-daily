@@ -1,6 +1,6 @@
 import xml.etree.ElementTree as ET
 from typing import List
-from .base import BaseScraper, Article
+from .base import BaseScraper, Article, is_article_fresh
 import config
 
 
@@ -13,6 +13,7 @@ class PeopleScraper(BaseScraper):
     def parse_rss(self, xml_text: str, channel_name: str) -> List[Article]:
         """解析RSS XML"""
         articles = []
+        dropped = 0
         try:
             root = ET.fromstring(xml_text)
             for item in root.iter("item"):
@@ -22,6 +23,11 @@ class PeopleScraper(BaseScraper):
                 description = item.findtext("description", "").strip()
                 
                 if title and link:
+                    # 日期过滤
+                    if not is_article_fresh(pub_date):
+                        dropped += 1
+                        continue
+
                     # 清理HTML标签，提取纯文本摘要
                     from bs4 import BeautifulSoup
                     desc_soup = BeautifulSoup(description, "lxml")
@@ -37,6 +43,9 @@ class PeopleScraper(BaseScraper):
                     ))
         except ET.ParseError as e:
             print(f"[{self.name}] RSS解析错误: {e}")
+
+        if dropped > 0:
+            print(f"  -> 过滤掉 {dropped} 篇超过{config.RSS_MAX_AGE_DAYS}天的旧文章")
         return articles
     
     def scrape(self) -> List[Article]:

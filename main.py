@@ -24,7 +24,7 @@ import config
 
 def main():
     print("=" * 50)
-    print("📰 newspaper-daily 新闻日报抓取工具")
+    print("Newspaper-daily 新闻日报抓取工具")
     print("=" * 50)
     print()
     

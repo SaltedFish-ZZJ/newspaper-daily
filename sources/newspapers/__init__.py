@@ -5,6 +5,7 @@ from .cankao import CankaoScraper
 from .nanfang import NanfangScraper
 from .zhongqing import ZhongqingScraper
 from .workers import WorkersScraper
+from .qiushi import QSCraper
 
 # 所有报纸抓取器列表
 ALL_NEWSPAPER_SCRAPERS = [
@@ -15,4 +16,5 @@ ALL_NEWSPAPER_SCRAPERS = [
     NanfangScraper,      # 南方周末（via RSSHub）
     ZhongqingScraper,    # 中国青年报（HTML解析）
     WorkersScraper,      # 工人日报（HTML解析）
+    QSCraper,            # 求是网（HTML解析）
 ]

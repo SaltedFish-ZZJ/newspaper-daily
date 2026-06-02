@@ -11,8 +11,24 @@ from sources.signals.base import Signal
 def generate_signal_report(source_name: str, signals: List[Signal]) -> str:
     """生成信号源的Markdown报告"""
     today = datetime.now().strftime("%Y年%m月%d日")
+    today_iso = datetime.now().strftime("%Y-%m-%d")
 
     lines = []
+    # Dataview frontmatter
+    lines.append("---")
+    lines.append(f"title: \"{source_name} - {today}\"")
+    lines.append(f"date: {today_iso}")
+    lines.append(f"source: \"{source_name}\"")
+    lines.append(f"type: signal")
+    lines.append(f"signal_count: {len(signals)}")
+    # 收集所有标签
+    all_tags = set()
+    for sig in signals:
+        all_tags.update(sig.tags)
+    tags_list = list(all_tags)[:10]
+    lines.append(f"tags: [signal, {source_name}, {', '.join(tags_list)}]")
+    lines.append("---")
+    lines.append("")
     lines.append(f"# 🚀 {source_name} - {today}")
     lines.append("")
     lines.append("---")

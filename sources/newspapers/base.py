@@ -1,11 +1,41 @@
 import requests
 from bs4 import BeautifulSoup
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
 import time
 import re
 import config
+
+
+RSS_DATE_FORMATS = [
+    "%a, %d %b %Y %H:%M:%S %z",   # RFC 822: Thu, 17 May 2026 00:00:00 +0800
+    "%a, %d %b %Y %H:%M:%S %Z",   # RFC 822: Thu, 17 May 2026 00:00:00 GMT
+    "%Y-%m-%dT%H:%M:%S%z",         # ISO 8601: 2026-05-17T00:00:00+0800
+    "%Y-%m-%dT%H:%M:%SZ",          # ISO 8601 UTC: 2026-05-17T00:00:00Z
+    "%Y-%m-%d",                     # 简单日期: 2026-05-17
+]
+
+
+def parse_rss_date(date_str: str) -> Optional[datetime]:
+    """解析RSS日期字符串，支持多种格式"""
+    for fmt in RSS_DATE_FORMATS:
+        try:
+            return datetime.strptime(date_str.strip(), fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def is_article_fresh(pub_date: str) -> bool:
+    """判断文章是否在RSS_MAX_AGE_DAYS天内"""
+    if not pub_date:
+        return True  # 没有日期信息的保留
+    parsed = parse_rss_date(pub_date)
+    if parsed is None:
+        return True  # 解析失败的保留
+    age_days = (datetime.now().date() - parsed.date()).days
+    return age_days <= config.RSS_MAX_AGE_DAYS
 
 
 @dataclass

@@ -6,7 +6,8 @@ import re
 import time
 from html import unescape
 from typing import List
-from .base import BaseScraper, Article
+from .base import BaseScraper, Article, is_article_fresh
+import config
 
 
 class CankaoScraper(BaseScraper):
@@ -47,6 +48,7 @@ class CankaoScraper(BaseScraper):
                 return articles
 
             root = ET.fromstring(text)
+            dropped = 0
 
             for item in root.findall('.//item'):
                 title = item.findtext('title', '').strip()
@@ -55,6 +57,11 @@ class CankaoScraper(BaseScraper):
                 content = self.clean_html(content_html)
                 pub_date = item.findtext('pubDate', '').strip()
                 category = item.findtext('category', '').strip()
+
+                # 日期过滤
+                if not is_article_fresh(pub_date):
+                    dropped += 1
+                    continue
 
                 # 生成摘要（前200字）
                 summary = content[:200].strip()
@@ -73,6 +80,8 @@ class CankaoScraper(BaseScraper):
                     ))
 
             print(f"[{self.name}] 成功抓取 {len(articles)} 篇文章")
+            if dropped > 0:
+                print(f"  -> 过滤掉 {dropped} 篇超过{config.RSS_MAX_AGE_DAYS}天的旧文章")
 
         except ET.ParseError as e:
             print(f"[{self.name}] RSS解析错误: {e}")

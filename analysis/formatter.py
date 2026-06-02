@@ -8,8 +8,19 @@ from .ai_insights import is_valuable_article, analyze_arbitrage_perspective, for
 def generate_source_report(source_name: str, articles: List[Article]) -> str:
     """生成单个来源的Markdown报告"""
     today = datetime.now().strftime("%Y年%m月%d日")
+    today_iso = datetime.now().strftime("%Y-%m-%d")
     
     lines = []
+    # Dataview frontmatter
+    lines.append("---")
+    lines.append(f"title: \"{source_name} - {today}\"")
+    lines.append(f"date: {today_iso}")
+    lines.append(f"source: \"{source_name}\"")
+    lines.append(f"type: newspaper")
+    lines.append(f"article_count: {len(articles)}")
+    lines.append(f"tags: [newspaper, {source_name}]")
+    lines.append("---")
+    lines.append("")
     lines.append(f"# 📰 {source_name} - {today}")
     lines.append("")
     lines.append("---")
