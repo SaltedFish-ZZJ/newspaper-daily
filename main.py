@@ -19,6 +19,7 @@ from analysis.entity_extractor import extract_all_entities
 from analysis.entity_index import EntityIndex
 from analysis.topic_classifier import TopicIndex
 from analysis.ai_insights import batch_analyze_articles, format_insights_markdown
+from analysis.dedup import load_dedup_history, save_dedup_history, dedup_articles
 import config
 
 
@@ -49,30 +50,46 @@ def main():
     
     print()
     
+    # 加载跨天去重历史
+    dedup_history = load_dedup_history()
+
     # 存储各来源的文章
     all_articles = {}
-    
+    total_new = 0
+    total_dup = 0
+
     # 运行选定的抓取器
     for ScraperClass in scrapers_to_run:
         scraper = ScraperClass()
         print(f"\n正在抓取: {scraper.name}")
         print("-" * 30)
-        
+
         try:
             articles = scraper.scrape()
-            # 按标题去重
+            # 单次运行内按标题去重
             seen_titles = set()
             unique_articles = []
             for article in articles:
                 if article.title not in seen_titles:
                     seen_titles.add(article.title)
                     unique_articles.append(article)
-            all_articles[scraper.name] = unique_articles
-            print(f"✓ {scraper.name}: 共获取 {len(unique_articles)} 篇文章 (去重前 {len(articles)})")
+
+            # 跨天去重
+            deduped, new_count, dup_count = dedup_articles(unique_articles, dedup_history)
+            all_articles[scraper.name] = deduped
+            total_new += new_count
+            total_dup += dup_count
+
+            if dup_count > 0:
+                print(f"✓ {scraper.name}: {new_count} 篇新文章, {dup_count} 篇重复跳过 (原始 {len(articles)})")
+            else:
+                print(f"✓ {scraper.name}: {new_count} 篇新文章")
         except Exception as e:
             print(f"✗ {scraper.name} 抓取失败: {e}")
             all_articles[scraper.name] = []
-    
+
+    print(f"\n📊 跨天去重: 共 {total_new} 篇新文章, {total_dup} 篇重复跳过")
+
     # AI分析高价值文章（生成套利视角）
     print("\n" + "=" * 50)
     print("正在AI分析高价值文章...")
@@ -202,10 +219,10 @@ def main():
             hv_lines.append(f"## {score_emoji} [{article.title}]({article.url})")
             hv_lines.append(f"来源：{source_name} | 评分：{score}/10")
             hv_lines.append("")
-            hv_lines.append(f"> **谁在抱怨？** {insights.get('who_complains', '未分析')}")
-            hv_lines.append(f"> **真实成本被隐藏了什么？** {insights.get('hidden_cost', '未分析')}")
-            hv_lines.append(f"> **小玩家能做什么？** {insights.get('what_can_small_player_do', '未分析')}")
-            hv_lines.append(f"> **反面解读：** {insights.get('reverse_reading', '未分析')}")
+            hv_lines.append(f"> **官方解读：** {insights.get('official_reader', '未分析')}")
+            hv_lines.append(f"> **民间质疑：** {insights.get('skeptic', '未分析')}")
+            hv_lines.append(f"> **市场机会：** {insights.get('market_analyst', '未分析')}")
+            hv_lines.append(f"> **行动建议：** {insights.get('action_suggestion', '未分析')}")
             hv_lines.append("")
             
             # 显示文章摘要
@@ -231,6 +248,10 @@ def main():
     else:
         print("  本次没有高价值文章")
     
+    # 保存去重历史
+    save_dedup_history(dedup_history)
+    print(f"\n💾 去重历史已保存 (共 {len(dedup_history.get('urls', {}))} 条URL, {len(dedup_history.get('title_hashes', {}))} 条标题)")
+
     print("\n" + "=" * 50)
     print(f"\n✅ 所有文件已保存到: {config.NEWS_OUTPUT_DIR}")
     

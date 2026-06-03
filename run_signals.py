@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sources.signals import ALL_SIGNAL_SCRAPERS
 from analysis.signal_formatter import generate_signal_report, save_signal_report
 from analysis.filter import OpportunityFilter
+from analysis.signal_ai_analyzer import batch_analyze_signals, format_signal_ai_markdown
 from analysis.dashboard import print_dashboard, generate_dashboard
 import config
 
@@ -29,6 +30,61 @@ AI_KEYWORDS = [
     "llama", "stable diffusion", "midjourney", "suno",
     "rag", "向量", "embedding", "prompt", "提示工程",
 ]
+
+# ===== 初筛关键词：只有匹配的信号才进入评分 =====
+# 核心逻辑：不是所有信息都值得分析，只关注"有机会"的信号
+OPPORTUNITY_KEYWORDS = [
+    # 直接机会信号
+    "开源", "免费", "工具", "平台", "API", "自动化", "脚本",
+    "替代", "方案", "解决方案", "一键", "批量",
+    # AI 应用方向（你能做的）
+    "AI", "agent", "智能体", "大模型", "GPT", "Claude",
+    "Copilot", "编程", "开发", "代码", "提示词", "prompt",
+    # 商业机会信号
+    "创业", "副业", "独立开发", "被动收入", "变现", "赚钱",
+    "付费", "订阅", "SaaS", "需求", "痛点", "用户",
+    # 产品/发布信号（抢先知道 = 机会）
+    "发布", "上线", "推出", "内测", "公测", "开源发布",
+    "Show HN", "Launch", "Release",
+    # 技术趋势（跟上 = 机会）
+    "趋势", "爆火", "热门", "trending", "viral",
+]
+
+# 排除关键词：匹配到任何一条直接跳过（纯噪音）
+EXCLUDE_KEYWORDS = [
+    "股价", "市值", "财报", "季报", "年报", "营收", "净利润",
+    "融资额", "估值", "IPO", "上市",
+    "政治", "军事", "选举", "外交",
+]
+
+
+def prefilter_signal(title: str, description: str = "") -> bool:
+    """
+    初筛：判断信号是否值得进入评分。
+    返回 True = 值得分析，False = 跳过
+
+    规则：
+    1. 必须匹配至少一个 OPPORTUNITY_KEYWORDS
+    2. 不能匹配任何 EXCLUDE_KEYWORDS
+    3. 标题长度 < 5 的直接跳过（太短没信息量）
+    """
+    text = f"{title} {description}".lower()
+
+    # 标题太短
+    if len(title.strip()) < 5:
+        return False
+
+    # 排除噪音
+    for kw in EXCLUDE_KEYWORDS:
+        if kw.lower() in text:
+            return False
+
+    # 必须匹配至少一个机会关键词
+    for kw in OPPORTUNITY_KEYWORDS:
+        if kw.lower() in text:
+            return True
+
+    return False
 
 
 def is_ai_related(title: str, description: str = "", tags: list = None) -> bool:
@@ -134,10 +190,18 @@ def main():
 
     filter_engine = OpportunityFilter()
     opportunities = []
+    total_signals = sum(len(s) for s in all_signals.values())
+    passed_prefilter = 0
 
     for source_name, signals in all_signals.items():
         for signal in signals:
             try:
+                # ===== 初筛：先过关键词关 =====
+                if not prefilter_signal(signal.title, signal.description):
+                    continue
+                passed_prefilter += 1
+
+                # ===== 精筛：关键词评分 =====
                 result = filter_engine.filter_opportunity(
                     title=signal.title,
                     description=signal.description,
@@ -152,6 +216,16 @@ def main():
                     })
             except Exception as e:
                 continue
+
+    print(f"  初筛通过: {passed_prefilter}/{total_signals} ({'%.0f' % (passed_prefilter/max(total_signals,1)*100)}%)")
+
+    # ===== AI 分析：对排名靠前的机会做深度分析 =====
+    if opportunities:
+        print("\n" + "=" * 50)
+        print("正在进行 AI 机会分析...")
+        opportunities = batch_analyze_signals(opportunities, max_count=15)
+        # 按 AI 评分重新排序（有 AI 评分的排前面）
+        opportunities.sort(key=lambda x: x.get("ai_result", {}).get("score", 0), reverse=True)
 
     # 保存机会报告
     if opportunities:
@@ -192,9 +266,8 @@ def main():
     print(f"✅ 机会汇总: {os.path.join(config.OPPORTUNITIES_OUTPUT_DIR, 'opportunities_news')}")
     print(f"✅ AI资讯: {config.AI_NEWS_OUTPUT_DIR}")
 
-    # 终端仪表盘
-    if all_articles is None:
-        all_articles = {}
+    # 终端仪表盘（main()独立运行时没有报纸数据）
+    all_articles = {}
     print_dashboard(all_signals, all_articles, ai_signals, opportunities)
 
     # HTML仪表盘
@@ -203,26 +276,39 @@ def main():
 
 
 def generate_opportunity_report(opportunities: list) -> str:
-    """生成机会汇总报告"""
+    """生成机会汇总报告（含 AI 分析）"""
     today = datetime.now().strftime("%Y年%m月%d日")
-    
+
     lines = []
     lines.append(f"# 💎 高价值机会 - {today}")
     lines.append("")
     lines.append("---")
     lines.append("")
-    
+
     for i, opp in enumerate(opportunities, 1):
         signal = opp["signal"]
         result = opp["result"]  # Opportunity对象
-        
-        lines.append(f"## {i}. [{signal.title}]({signal.url})")
+        ai = opp.get("ai_result", {})  # AI 分析结果
+
+        # AI 判断标记
+        verdict = ai.get("verdict", "未分析")
+        if verdict == "做":
+            tag = "🔥"
+        elif verdict == "看":
+            tag = "👀"
+        elif verdict == "跳":
+            tag = "⏭️"
+        else:
+            tag = "❓"
+
+        lines.append(f"## {tag} {i}. [{signal.title}]({signal.url})")
         lines.append("")
-        
+
         if signal.description:
             lines.append(f"> {signal.description[:200]}...")
             lines.append("")
-        
+
+        # 关键词评分表
         lines.append(f"| 维度 | 分数 | 说明 |")
         lines.append(f"|------|------|------|")
         lines.append(f"| 能力匹配 | {result.ability_score:.1f}/3 | {'可直接做' if result.ability_score >= 2.5 else '需学习'} |")
@@ -231,15 +317,31 @@ def generate_opportunity_report(opportunities: list) -> str:
         lines.append(f"| 付费意愿 | {result.payment_score:.1f}/3 | {'明确' if result.payment_score >= 2 else '不确定'} |")
         lines.append(f"| **总分** | **{result.total_score:.1f}** | {'立即行动' if result.action == 'immediate' else '验证原型'} |")
         lines.append("")
-        
+
+        # GitHub 星标
         if signal.source == "github":
             lines.append(f"⭐ Stars: {signal.extra.get('total_stars', 0)} (今日 +{signal.extra.get('today_stars', 0)})")
             lines.append("")
-    
+
+        # AI 分析结果
+        if ai and "error" not in ai and verdict != "未分析":
+            ai_score = ai.get("score", 0)
+            difficulty = ai.get("difficulty", 0)
+            lines.append(f"> [!tip] AI 分析")
+            lines.append(f"> **评分: {ai_score}/10** | 判断: {verdict} | 难度: {'⭐' * difficulty}({difficulty}/5)")
+            lines.append(f">")
+            lines.append(f"> **机会:** {ai.get('opportunity', '无')}")
+            lines.append(f">")
+            lines.append(f"> **第一步:** {ai.get('first_step', '无')}")
+            lines.append("")
+        elif ai and "error" in ai:
+            lines.append(f"> ⚠️ AI 分析失败: {ai['error']}")
+            lines.append("")
+
     lines.append("---")
     lines.append(f"*生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}*")
     lines.append("")
-    
+
     return "\n".join(lines)
 
 

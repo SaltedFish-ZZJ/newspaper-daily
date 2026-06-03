@@ -76,35 +76,33 @@ def generate_source_report(source_name: str, articles: List[Article]) -> str:
                 lines.append(f"> {topic_markdown}")
                 lines.append("")
 
-            # 高价值文章：AI逆向信号分析 + 套利视角
+            # 高价值文章：AI三角色分析 + 套利评分
             if article.ai_insights and "error" not in article.ai_insights:
                 insights = article.ai_insights
+                score = insights.get("opportunity_score", 0)
+                level = insights.get("opportunity_level", "未知")
+                score_emoji = "🔥" if score >= 7 else "💡" if score >= 5 else "📡" if score >= 2 else "⚪"
 
-                # AI逆向信号分析
-                signal_fp = insights.get("signal_fingerprint", "")
-                hidden_intent = insights.get("hidden_intent", "")
-                missing_voice = insights.get("missing_voice", "")
-
-                if signal_fp or hidden_intent or missing_voice:
-                    lines.append("")
-                    lines.append("> [!warning]- 🧩 AI逆向信号分析 #信号分析")
-                    if signal_fp:
-                        # 转换为标签格式
-                        tags = " ".join("`#" + s.strip() + "`" for s in signal_fp.split(",") if s.strip())
-                        lines.append("> **修辞指纹：** " + tags)
-                    if hidden_intent:
-                        lines.append("> **隐藏意图：** " + hidden_intent)
-                    if missing_voice:
-                        lines.append("> **缺失声音：** " + missing_voice)
-                    lines.append("")
-
-                # 套利视角
                 lines.append("")
-                lines.append("> [!tip]- 🔍 套利视角 #套利视角")
-                insights_text = format_insights_markdown(insights)
-                for line in insights_text.split("\n"):
-                    if line.strip():
-                        lines.append("> " + line)
+                lines.append(f"> [!tip]- {score_emoji} AI套利分析 ({score}/10 {level})")
+
+                # 三角色分析
+                for role_key, role_label in [
+                    ("official_reader", "🏛️ 官方解读者"),
+                    ("skeptic", "🔍 民间质疑者"),
+                    ("market_analyst", "💰 市场分析师")
+                ]:
+                    role_text = insights.get(role_key, "")
+                    if role_text:
+                        lines.append(f"> **{role_label}**")
+                        lines.append(f"> {role_text}")
+                        lines.append(">")
+
+                # 行动建议
+                action = insights.get("action_suggestion", "")
+                if action:
+                    lines.append(f"> **行动建议：** {action}")
+
                 lines.append("")
             
             lines.append("")
@@ -119,20 +117,21 @@ def generate_source_report(source_name: str, articles: List[Article]) -> str:
 def save_source_report(source_name: str, content: str, output_dir: str) -> str:
     """保存单个来源的报告到文件（每个报纸一个文件夹）"""
     import os
-    
+    import re
+
     today = datetime.now().strftime("%Y-%m-%d")
-    # 将来源名称中的特殊字符替换为下划线
-    safe_name = "".join(c if c.isalnum() else "_" for c in source_name)
-    
+    # 只替换文件系统不安全的字符，保留中文
+    safe_name = re.sub(r'[<>:"/\\|?*]', '_', source_name)
+
     # 创建报纸专属文件夹
     source_dir = os.path.join(output_dir, safe_name)
     os.makedirs(source_dir, exist_ok=True)
-    
+
     # 文件名为日期.md
     filename = f"{today}.md"
     filepath = os.path.join(source_dir, filename)
-    
+
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(content)
-    
+
     return filepath

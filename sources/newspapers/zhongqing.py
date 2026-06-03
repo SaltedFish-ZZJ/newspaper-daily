@@ -96,5 +96,10 @@ class ZhongqingScraper(BaseScraper):
             articles = self.scrape_section(section_file, section_name)
             all_articles.extend(articles)
 
+        # 抓取文章正文
+        if all_articles:
+            print(f"[{self.name}] 正在抓取文章内容...")
+            all_articles = self.fetch_articles_with_content(all_articles, max_content=10)
+
         print(f"[{self.name}] 成功抓取 {len(all_articles)} 篇文章")
         return all_articles

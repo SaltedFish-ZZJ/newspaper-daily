@@ -47,9 +47,14 @@ class WorkersScraper(BaseScraper):
         seen = set()
         unique = []
         for a in articles:
-            if a.title not in seen:
+            if a.title not in seen and a.url:  # 跳过没有URL的文章
                 seen.add(a.title)
                 unique.append(a)
+
+        # 抓取文章正文
+        if unique:
+            print(f"[{self.name}] 正在抓取文章内容...")
+            unique = self.fetch_articles_with_content(unique, max_content=10)
 
         print(f"[{self.name}] 成功抓取 {len(unique)} 篇文章")
         return unique
@@ -85,20 +90,30 @@ class WorkersScraper(BaseScraper):
     def parse_paper(self, text, today):
         """解析报纸版面页"""
         articles = []
-        # 匹配报纸版面文章链接
-        pattern = r'href="[^"]*?/content/\d+\.shtml"[^>]*>([^<]+)</a>'
+        # 匹配报纸版面文章链接，同时捕获URL和标题
+        pattern = r'href="([^"]*?/content/\d+\.shtml)"[^>]*>([^<]+)</a>'
         matches = re.findall(pattern, text)
 
         seen = set()
-        for title in matches:
+        for href, title in matches:
             title = title.strip()
             if title in seen or len(title) < 4:
                 continue
             seen.add(title)
 
+            # 构建完整URL
+            if href.startswith("http"):
+                url = href
+            elif href.startswith("//"):
+                url = "https:" + href
+            elif href.startswith("/"):
+                url = self.base_url + href
+            else:
+                url = f"{self.base_url}/{href}"
+
             articles.append(Article(
                 title=title,
-                url="",
+                url=url,
                 source=self.name,
                 summary="",
                 content="",

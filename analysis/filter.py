@@ -80,7 +80,13 @@ class OpportunityFilter:
                     "痛点", "需求", "用户", "市场", "趋势", "机会",
                     # AI/技术方向（你感兴趣）
                     "AI", "人工智能", "智能体", "agent", "大模型", "GPT",
-                    "编程", "开发", "代码", "开发者", "程序员"
+                    "编程", "开发", "代码", "开发者", "程序员",
+                    # 英文关键词（Hacker News等英文源）
+                    "open source", "open-source", "tool", "api", "automation",
+                    "agent", "llm", "gpt", "claude", "gemini", "copilot",
+                    "developer", "coding", "programming", "startup", "launch",
+                    "release", "show hn", "saas", "indie", "side project",
+                    "passive income", "monetize", "freelance", "no-code", "low-code"
                 ],
                 "negative": [
                     "需要专业资质", "需要大量资金", "需要团队", "算法复杂",
@@ -98,16 +104,18 @@ class OpportunityFilter:
                 "high_leverage": [  # 1.5分
                     "融资", "投资", "估值", "营收", "收入", "盈利",
                     "付费", "订阅", "商业模式", "变现", "赚钱",
-                    "市场规模", "万亿", "千亿", "百亿"
+                    "市场规模", "万亿", "千亿", "百亿",
+                    "revenue", "funding", "subscription", "monetize", "pricing"
                 ],
                 "medium_leverage": [  # 1.0分
                     "用户增长", "日活", "月活", "下载量", "注册",
                     "SaaS", "平台", "生态", "流量", "获客",
-                    # AI工具方向
-                    "智能体", "agent", "AI", "编程", "开发工具", "助手"
+                    "智能体", "agent", "AI", "编程", "开发工具", "助手",
+                    "users", "growth", "platform", "saas", "traffic", "developer"
                 ],
                 "low_leverage": [  # 0.5分
-                    "开源", "社区", "品牌", "影响力", "教程", "培训"
+                    "开源", "社区", "品牌", "影响力", "教程", "培训",
+                    "open source", "community", "tutorial", "learning"
                 ]
             },
             
@@ -145,97 +153,90 @@ class OpportunityFilter:
         }
     
     def calculate_ability_score(self, opportunity_text: str) -> float:
-        """计算能力匹配分数 (0-3) - 适合新闻标题"""
-        text = opportunity_text
-        
+        """计算能力匹配分数 (0-3) - 适合新闻标题和信号标题"""
+        text = opportunity_text.lower()  # 统一小写，支持英文匹配
+
         # 检查负面信号
         for negative in self.scoring_rules["ability_signals"]["negative"]:
-            if negative in text:
+            if negative.lower() in text:
                 return 0.0
-        
-        # 检查正面关键词
+
+        # 检查正面关键词（大小写不敏感）
         match_count = 0
         for keyword in self.scoring_rules["ability_signals"]["positive_keywords"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 match_count += 1
-        
-        # 根据匹配数量打分
+
+        # 根据匹配数量打分（信号标题短，放宽默认分）
         if match_count >= 3:
             return 3.0
         elif match_count >= 2:
-            return 2.0
+            return 2.5
         elif match_count >= 1:
-            return 1.5
+            return 2.0
         else:
-            return 1.0  # 默认
+            return 1.5  # 信号源默认给1.5（原来是1.0）
     
     def calculate_leverage_score(self, opportunity_text: str) -> float:
-        """计算收益杠杆分数 (0-3) - 适合新闻标题"""
-        text = opportunity_text
+        """计算收益杠杆分数 (0-3) - 适合新闻标题和信号标题"""
+        text = opportunity_text.lower()
         score = 0.0
-        
+
         # 高杠杆关键词 (1.5分)
         for keyword in self.scoring_rules["leverage_signals"]["high_leverage"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 score += 1.5
-                break  # 只算一次
-        
+                break
+
         # 中杠杆关键词 (1.0分)
         for keyword in self.scoring_rules["leverage_signals"]["medium_leverage"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 score += 1.0
                 break
-        
+
         # 低杠杆关键词 (0.5分)
         for keyword in self.scoring_rules["leverage_signals"]["low_leverage"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 score += 0.5
                 break
-        
-        # 最低0.5分（避免乘法后总分为0）
+
         return max(score, 0.5)
     
     def calculate_timing_score(self, opportunity_text: str) -> float:
-        """计算时效性分数 (0-3) - 适合新闻标题"""
-        text = opportunity_text
-        
-        # 紧急信号 (3分)
+        """计算时效性分数 (0-3) - 适合新闻标题和信号标题"""
+        text = opportunity_text.lower()
+
         for keyword in self.scoring_rules["timing_signals"]["urgent"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 3.0
-        
-        # 新鲜信号 (2分)
+
         for keyword in self.scoring_rules["timing_signals"]["fresh"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 2.0
-        
-        # 普通信号 (1分)
+
         for keyword in self.scoring_rules["timing_signals"]["normal"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 1.5
-        
-        return 1.0  # 默认
+
+        return 1.5  # 信号源默认1.5（原来是1.0）
     
     def calculate_payment_score(self, opportunity_text: str) -> float:
-        """计算付费意愿分数 (0-3) - 适合新闻标题"""
-        text = opportunity_text
-        
-        # 高付费信号 (3分)
+        """计算付费意愿分数 (0-3) - 适合新闻标题和信号标题"""
+        text = opportunity_text.lower()
+
         for keyword in self.scoring_rules["payment_signals"]["high"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 3.0
-        
-        # 中付费信号 (2分)
+
         for keyword in self.scoring_rules["payment_signals"]["medium"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 2.0
-        
-        # 低付费信号 (1分)
+
         for keyword in self.scoring_rules["payment_signals"]["low"]:
-            if keyword in text:
+            if keyword.lower() in text:
                 return 1.0
-        
-        return 0.5  # 默认（没有付费信号）
+
+        return 1.0  # 信号源默认1.0（原来是0.5）
     
     def calculate_total_score(self, opportunity: Opportunity) -> float:
         """计算总分"""
@@ -247,9 +248,10 @@ class OpportunityFilter:
     def determine_action(self, total_score: float) -> str:
         """确定行动建议"""
         # 总分范围约 0-81（3×3×3×3）
-        if total_score >= 12:
+        # 信号标题短，默认分低，阈值相应下调
+        if total_score >= 8:
             return "immediate"  # 立即行动
-        elif total_score >= 4:
+        elif total_score >= 3:
             return "prototype"  # 先做最小原型验证
         else:
             return "ignore"  # 忽略

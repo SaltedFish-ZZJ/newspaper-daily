@@ -1,28 +1,23 @@
-"""信号源模块 - 全部无需VPN"""
+"""信号源模块 - 精简版，只保留有信息差的源"""
 
 from .github_trending import GithubTrendingScraper
 from .sspai import SSPAIScraper
-from .thirtysixkr import ThirtySixKrScraper
-from .ithome import ITHomeScraper
 from .tmtpost import TMTPostScraper
-from .thirtysixkr_hot import ThirtySixKrHotScraper
-from .arxiv_ai import ArxivAIScraper
 from .openai_blog import OpenAIBlogScraper
-from .deepmind_blog import DeepMindBlogScraper
-from .nvidia_blog import NVIDIABlogScraper
 from .hackernews import HackerNewsScraper
 
-# 所有信号源抓取器（无需VPN）
+# 精简后的信号源（砍掉大众源，只留有信息差的）
 ALL_SIGNAL_SCRAPERS = [
-    GithubTrendingScraper,   # GitHub Trending
-    SSPAIScraper,            # 少数派 - 产品、效率、科技
-    ThirtySixKrScraper,      # 36氪快讯 - 科技创业资讯
-    ThirtySixKrHotScraper,   # 36氪热榜 - 热门创业融资文章
-    ITHomeScraper,           # IT之家 - 科技新闻、产品发布
-    TMTPostScraper,          # 钛媒体 - 科技商业深度分析
-    ArxivAIScraper,          # arXiv AI论文 - 前沿研究
-    OpenAIBlogScraper,       # OpenAI Blog - 官方模型发布
-    DeepMindBlogScraper,     # DeepMind Blog - Google AI前沿
-    NVIDIABlogScraper,       # NVIDIA Blog - 算力、Agent实践
-    HackerNewsScraper,       # Hacker News - 海外开发者社区
+    GithubTrendingScraper,   # GitHub Trending - 直接看什么项目火，能包装
+    HackerNewsScraper,       # Hacker News - 英文开发者圈，信息差最大
+    OpenAIBlogScraper,       # OpenAI Blog - 官方动态，第一时间知道能抢先
+    SSPAIScraper,            # 少数派 - 效率工具，偶尔有可用的
+    TMTPostScraper,          # 钛媒体 - 科技商业深度，量少但有料
 ]
+
+# 砍掉的源及原因：
+# - 36氪 / 36氪热榜：太大众，所有人都能看到，没有信息差
+# - IT之家：资讯搬运站，没有深度
+# - arXiv AI论文：学术论文离变现太远
+# - DeepMind Blog：跟OpenAI重叠，偏学术
+# - NVIDIA Blog：偏硬件/算力，不适合个人切入

@@ -111,26 +111,59 @@ class PeopleEpaperScraper(BaseScraper):
                 else:
                     return ""
             
-            # 清理内容：移除开头的固定头部信息
+            # 清理内容：移除开头的固定头部信息和尾部重复
             lines = text.split('\n')
             cleaned_lines = []
             skip_header = True
-            
+
+            # 星期几的英文缩写（人民日报电子报头部常泄露这些）
+            day_names = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+                         'Monday', 'Tuesday', 'Wednesday', 'Thursday',
+                         'Friday', 'Saturday', 'Sunday'}
+
             for line in lines:
                 line = line.strip()
                 if not line:
                     continue
-                
+
                 # 跳过开头的固定信息
                 if skip_header:
-                    if ('第' in line and '版' in line) or '本版新闻' in line or '人民日报' in line or 'Wed' in line:
+                    if ('第' in line and '版' in line) or '本版新闻' in line or '人民日报' in line:
                         continue
-                    else:
-                        skip_header = False
-                
+                    # 跳过星期几泄露
+                    if line in day_names or any(line.startswith(d) for d in day_names):
+                        continue
+                    # 跳过日期格式如 "2026年06月03日" 或 "06月03日"
+                    if re.match(r'^(\d{4}年)?\d{1,2}月\d{1,2}日$', line):
+                        continue
+                    skip_header = False
+
                 cleaned_lines.append(line)
-            
-            return '\n'.join(cleaned_lines)
+
+            # 去除尾部重复：人民日报版次信息块会重复正文
+            final_lines = []
+            for i, line in enumerate(cleaned_lines):
+                # 版次信息块的起始标记
+                if re.match(r'^第.{1,3}版[：:]', line) or line.startswith('本版责编'):
+                    break
+                final_lines.append(line)
+
+            # 段落级去重：如果正文后半段跟前半段重复，截掉
+            result = '\n'.join(final_lines)
+            if len(result) > 200:
+                # 取中间位置附近做检查
+                mid = len(result) // 2
+                # 找后半段是否有跟前半段重复的大段文字
+                for check_len in [100, 80, 60]:
+                    if mid + check_len <= len(result):
+                        snippet = result[mid:mid+check_len]
+                        first_occurrence = result.find(snippet)
+                        if first_occurrence != -1 and first_occurrence < mid - 20:
+                            # 找到了重复，截到第一次出现位置 + 该段长度
+                            result = result[:first_occurrence + check_len].rstrip()
+                            break
+
+            return result
             
         except Exception as e:
             print(f"    获取文章内容失败: {e}")
