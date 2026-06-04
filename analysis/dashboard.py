@@ -13,6 +13,7 @@ except ImportError:
     HAS_JIEBA = False
 
 STOPWORDS = set([
+    # 常见中文虚词
     "的", "了", "在", "是", "我", "有", "和", "就", "不", "人", "都", "一", "一个",
     "上", "也", "很", "到", "说", "要", "去", "你", "会", "着", "没有", "看", "好",
     "自己", "这", "他", "她", "它", "们", "那", "被", "从", "把", "让", "用", "对",
@@ -20,15 +21,34 @@ STOPWORDS = set([
     "个", "来", "以", "于", "及", "其", "但", "如", "更", "所", "能", "做", "因为",
     "所以", "这个", "那个", "什么", "怎么", "为什么", "可以", "已经", "还是", "或者",
     "如果", "虽然", "但是", "然而", "不过", "而且", "并且", "或者", "还是", "不是",
-    "就是", "只是", "而是", "又有", "还有", "也有", "又有", "the", "and", "for",
-    "that", "this", "with", "from", "are", "was", "were", "been", "being", "have",
-    "has", "had", "having", "does", "did", "will", "would", "could", "should",
-    "may", "might", "can", "shall", "not", "but", "what", "which", "who", "when",
-    "where", "how", "all", "each", "every", "both", "few", "more", "most", "other",
-    "some", "such", "than", "too", "very", "just", "about", "above", "after",
-    "before", "between", "into", "through", "during", "out", "off", "over", "under",
-    "again", "further", "then", "once", "here", "there", "these", "those", "its",
-    "new", "said", "also", "one", "two", "per", "use", "used", "using", "based",
+    "就是", "只是", "而是", "又有", "还有", "也有", "以及", "通过", "进行", "开展",
+    "加强", "推动", "促进", "实现", "坚持", "围绕", "深入", "全面", "进一步",
+    "相关", "目前", "当前", "近日", "今年", "以来", "记者", "本报", "编辑",
+    # 常见英文虚词
+    "the", "and", "for", "that", "this", "with", "from", "are", "was", "were",
+    "been", "being", "have", "has", "had", "having", "does", "did", "will", "would",
+    "could", "should", "may", "might", "can", "shall", "not", "but", "what", "which",
+    "who", "when", "where", "how", "all", "each", "every", "both", "few", "more",
+    "most", "other", "some", "such", "than", "too", "very", "just", "about", "above",
+    "after", "before", "between", "into", "through", "during", "out", "off", "over",
+    "under", "again", "further", "then", "once", "here", "there", "these", "those",
+    "its", "new", "said", "also", "one", "two", "per", "use", "used", "using", "based",
+    "your", "you", "their", "they", "our", "she", "him", "his", "her", "get", "got",
+    # 网页/HTML噪声
+    "https", "http", "www", "com", "org", "net", "html", "php", "asp", "jsp",
+    "URL", "url", "href", "src", "alt", "div", "span", "class", "style", "script",
+    "Article", "article", "Comment", "Comments", "comment", "comments",
+    "Points", "points", "point", "item", "id", "ycombinator", "news",
+    "Click", "click", "Read", "read", "more", "Share", "share",
+    "Tweet", "tweet", "Post", "post", "Reply", "reply",
+    # 数字年份（单独出现时无意义）
+    "2026", "2025", "2024", "2023",
+    # 来源名（不应作为关键词）
+    "人民日报", "北京日报", "南方周末", "中国青年报", "工人日报", "求是",
+    "中国教育报", "参考消息", "GitHub", "Hacker", "OpenAI",
+    "少数派", "钛媒体",
+    # 点击编辑等页面元素
+    "点击编辑", "查看全文", "阅读原文", "了解更多", "返回首页",
 ])
 
 
@@ -123,6 +143,27 @@ def save_history(art_total: int, sig_total: int, ai_count: int, opp_count: int,
     return history
 
 
+def _is_valid_keyword(word: str) -> bool:
+    """判断一个词是否适合作为关键词"""
+    if len(word) < 2:
+        return False
+    if word in STOPWORDS:
+        return False
+    # 纯数字
+    if word.isdigit():
+        return False
+    # 含http/www的URL片段
+    if "http" in word.lower() or "www" in word.lower():
+        return False
+    # 纯标点或特殊符号
+    if all(not c.isalnum() for c in word):
+        return False
+    # 常见HTML残留
+    if any(x in word.lower() for x in ["href=", "src=", "class=", "<", ">"]):
+        return False
+    return True
+
+
 def extract_keywords(all_articles: dict, all_signals: dict, top_n: int = 30) -> list:
     """从标题和摘要中提取高频关键词"""
     if not HAS_JIEBA:
@@ -142,7 +183,7 @@ def extract_keywords(all_articles: dict, all_signals: dict, top_n: int = 30) -> 
 
     words = []
     for text in texts:
-        words.extend([w for w in jieba.cut(text) if len(w) >= 2 and w not in STOPWORDS])
+        words.extend([w for w in jieba.cut(text) if _is_valid_keyword(w)])
 
     return Counter(words).most_common(top_n)
 
