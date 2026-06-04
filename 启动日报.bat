@@ -1,5 +1,5 @@
 @echo off
-cd /d D:\HermesAgent\Workspace\newspaper-daily
+cd /d D:\Claude_Code\workspace\hermes\newspaper-daily
 set PYTHON=C:\Users\win\AppData\Local\Programs\Python\Python313\python.exe
 
 echo ============================================

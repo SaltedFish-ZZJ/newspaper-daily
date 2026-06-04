@@ -155,6 +155,7 @@ def main():
     print()
 
     all_signals = {}
+    source_health = {}
 
     # 运行所有信号源抓取器
     for ScraperClass in ALL_SIGNAL_SCRAPERS:
@@ -165,10 +166,20 @@ def main():
         try:
             signals = scraper.scrape()
             all_signals[scraper.name] = signals
+            source_health[scraper.name] = {
+                "status": "ok" if signals else "empty",
+                "count": len(signals),
+                "error": ""
+            }
             print(f"✓ {scraper.name}: 共获取 {len(signals)} 个信号")
         except Exception as e:
             print(f"✗ {scraper.name} 抓取失败: {e}")
             all_signals[scraper.name] = []
+            source_health[scraper.name] = {
+                "status": "fail",
+                "count": 0,
+                "error": str(e)[:100]
+            }
 
     # 生成报告
     print("\n" + "=" * 50)
@@ -268,10 +279,11 @@ def main():
 
     # 终端仪表盘（main()独立运行时没有报纸数据）
     all_articles = {}
-    print_dashboard(all_signals, all_articles, ai_signals, opportunities)
+    print_dashboard(all_signals, all_articles, ai_signals, opportunities, source_health=source_health)
 
     # HTML仪表盘
-    dashboard_file = generate_dashboard(all_signals, all_articles, ai_signals, opportunities)
+    dashboard_file = generate_dashboard(all_signals, all_articles, ai_signals, opportunities,
+                                         source_health=source_health)
     print(f"Dashboard: {dashboard_file}")
 
 

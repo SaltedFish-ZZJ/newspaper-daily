@@ -110,6 +110,7 @@ def run_newspapers():
     print("=" * 50)
 
     all_articles = {}
+    source_health = {}
 
     for ScraperClass in ALL_NEWSPAPER_SCRAPERS:
         scraper = ScraperClass()
@@ -125,10 +126,20 @@ def run_newspapers():
                     seen_titles.add(article.title)
                     unique_articles.append(article)
             all_articles[scraper.name] = unique_articles
+            source_health[scraper.name] = {
+                "status": "ok" if unique_articles else "empty",
+                "count": len(unique_articles),
+                "error": ""
+            }
             print(f"  OK {scraper.name}: {len(unique_articles)} articles")
         except Exception as e:
             print(f"  FAIL {scraper.name}: {e}")
             all_articles[scraper.name] = []
+            source_health[scraper.name] = {
+                "status": "fail",
+                "count": 0,
+                "error": str(e)[:100]
+            }
 
     # AI analysis
     print("\n" + "=" * 50)
@@ -236,7 +247,7 @@ def run_newspapers():
     for name, arts in all_articles.items():
         print(f"  {name}: {len(arts)}")
 
-    return all_articles
+    return all_articles, source_health
 
 
 if __name__ == "__main__":
@@ -249,7 +260,7 @@ if __name__ == "__main__":
     print()
 
     # Step 1: newspapers
-    all_articles = run_newspapers()
+    all_articles, newspaper_health = run_newspapers()
 
     # Step 2: signals (pass articles for dashboard)
     print("\n")
@@ -265,6 +276,7 @@ if __name__ == "__main__":
     from run_signals import is_ai_related, save_ai_signals, generate_opportunity_report
 
     all_signals = {}
+    signal_health = {}
 
     for ScraperClass in ALL_SIGNAL_SCRAPERS:
         scraper = ScraperClass()
@@ -273,10 +285,23 @@ if __name__ == "__main__":
         try:
             signals = scraper.scrape()
             all_signals[scraper.name] = signals
+            signal_health[scraper.name] = {
+                "status": "ok" if signals else "empty",
+                "count": len(signals),
+                "error": ""
+            }
             print(f"  OK {scraper.name}: {len(signals)} signals")
         except Exception as e:
             print(f"  FAIL {scraper.name}: {e}")
             all_signals[scraper.name] = []
+            signal_health[scraper.name] = {
+                "status": "fail",
+                "count": 0,
+                "error": str(e)[:100]
+            }
+
+    # 合并健康度数据
+    source_health = {**newspaper_health, **signal_health}
 
     # Generate reports
     print("\n" + "=" * 50)
@@ -337,12 +362,40 @@ if __name__ == "__main__":
         ai_file = save_ai_signals(ai_signals)
         print(f"  AI: {ai_file} ({len(ai_signals)} items)")
 
+    # 收集Top5高价值文章
+    top_items = []
+
+    # 报纸高价值文章
+    high_value_dir = os.path.join(config.NEWS_OUTPUT_DIR, "高价值文章")
+    today_date = datetime.now().strftime("%Y-%m-%d")
+    min_score = 5
+    for source_name, articles in all_articles.items():
+        for article in articles:
+            if article.ai_insights and "error" not in article.ai_insights:
+                score = article.ai_insights.get("opportunity_score", 0)
+                if score >= min_score:
+                    top_items.append({
+                        "title": article.title, "url": article.url,
+                        "source": source_name, "score": score, "type": "报纸"
+                    })
+
+    # 信号高价值机会
+    for opp in opportunities:
+        sig = opp["signal"]
+        result = opp["result"]
+        top_items.append({
+            "title": sig.title, "url": sig.url,
+            "source": sig.source, "score": result.total_score, "type": "信号"
+        })
+    top_items.sort(key=lambda x: x.get("score", 0), reverse=True)
+
     # Dashboard (newspapers + signals combined)
     print("\n" + "=" * 50)
     print("Generating dashboard...")
 
-    print_dashboard(all_signals, all_articles, ai_signals, opportunities)
-    dashboard_file = generate_dashboard(all_signals, all_articles, ai_signals, opportunities)
+    print_dashboard(all_signals, all_articles, ai_signals, opportunities, source_health=source_health)
+    dashboard_file = generate_dashboard(all_signals, all_articles, ai_signals, opportunities,
+                                         source_health=source_health, top_items=top_items)
 
     # 更新Obsidian仪表盘
     obsidian_file = update_obsidian_dashboard(all_articles, all_signals, ai_signals, opportunities)
